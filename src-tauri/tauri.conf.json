@@ -1,0 +1,25 @@
+{
+  "productName": "Git Day",
+  "version": "1.1.0",
+  "identifier": "com.gitday.desktop",
+  "build": { "frontendDist": "../ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "Git Day", "width": 680, "height": 760 }],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "windows": {
+      "webviewInstallMode": { "type": "offlineInstaller" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "startMenuFolder": "Git Day",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  }
+}

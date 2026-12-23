@@ -1,0 +1,50 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><title>Git Day</title>
+<style>
+:root{--bg:#eef2f0;--fg:#14231f;--box:#fff;--line:#b9c8c2;--go:#0b6e4f;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10201b;--fg:#e4efea;--box:#182c25;--line:#355046;--go:#2fa47a}}
+body{font:14px/1.5 "Segoe UI",sans-serif;background:var(--bg);color:var(--fg);max-width:620px;margin:auto;padding:20px}
+input,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--box);color:inherit}
+input:not([type=checkbox]){width:100%;box-sizing:border-box;margin:4px 0}
+button{cursor:pointer}button.go{background:var(--go);color:#fff;border-color:var(--go)}button:disabled{opacity:.5}
+pre{background:var(--box);border-left:4px solid var(--go);padding:10px;height:150px;overflow:auto;white-space:pre-wrap}
+</style>
+<h2><img src="icon.png" width="32" height="32" alt="" style="vertical-align:middle"> Git Day</h2>
+<p id="who">Chưa đăng nhập</p>
+<section id="auth">
+<input id="token" type="password" placeholder="Dán token GitHub">
+<button class="go" id="bToken">Đăng nhập bằng token</button>
+<p>Hoặc đăng nhập qua web:</p>
+<input id="cid" placeholder="Client ID của OAuth App (đã bật Device Flow)">
+<button id="bWeb">Đăng nhập qua web</button>
+</section>
+<section id="work" hidden>
+<input id="folder" placeholder="Thư mục source"><button id="bPick">Chọn thư mục</button>
+<input id="repo" list="repos" placeholder="Chọn hoặc gõ chủ-sở-hữu/tên-repo"><datalist id="repos"></datalist>
+<button id="bClone">Tải repo này về Download</button>
+<input id="branch" value="main">
+<input id="message" value="Cập nhật source">
+<p><label><input id="mirror" type="checkbox"> Làm repo giống hệt thư mục (xóa file không còn trên máy)</label></p>
+<button class="go" id="bPush">Đẩy lên GitHub</button> <button id="bOut">Đăng xuất</button>
+</section>
+<pre id="log"></pre>
+<script>
+const {invoke}=window.__TAURI__.core, $=id=>document.getElementById(id);
+const log=m=>{$('log').textContent+=m+'\n';$('log').scrollTop=1e9};
+window.__TAURI__.event.listen('log',e=>log(e.payload));
+for(const k of ['cid','folder','repo','branch']){$(k).value=localStorage[k]||$(k).value;$(k).onchange=()=>localStorage[k]=$(k).value}
+const signed=n=>{$('who').textContent=n?'Đang đăng nhập: '+n:'Chưa đăng nhập';$('auth').hidden=!!n;$('work').hidden=!n;if(n)invoke('repos').then(l=>$('repos').replaceChildren(...l.map(r=>new Option(r)))).catch(log)};
+const run=(id,fn)=>$(id).onclick=async()=>{$(id).disabled=true;try{await fn()}catch(e){log('Lỗi: '+e)}$(id).disabled=false};
+run('bToken',async()=>{signed(await invoke('login',{token:$('token').value}));$('token').value=''});
+run('bWeb',async()=>{const clientId=$('cid').value.trim();const d=await invoke('web_start',{clientId});
+ log('Nhập mã này trên trang vừa mở: '+d.user_code);
+ signed(await invoke('web_wait',{clientId,deviceCode:d.device_code,interval:d.interval}))});
+run('bPick',async()=>{const p=await invoke('pick_folder');if(p){$('folder').value=p;localStorage.folder=p}});
+run('bPush',async()=>{const v=k=>$(k).value.trim();
+ if($('mirror').checked&&!$('bPush').dataset.ok){$('bPush').dataset.ok=1;log('Chế độ này sẽ xóa file trên repo. Bấm lại để xác nhận.');return}
+ delete $('bPush').dataset.ok;
+ log(await invoke('push',{folder:v('folder'),repo:v('repo'),branch:v('branch'),message:v('message'),mirror:$('mirror').checked}))});
+run('bClone',async()=>log(await invoke('clone_repo',{repo:$('repo').value.trim()})));
+run('bOut',async()=>{await invoke('logout');signed()});
+const auto=()=>invoke('current_user').then(signed).catch(e=>{if(e!=='Chưa đăng nhập')log('Chưa kiểm tra được tài khoản đã lưu: '+e+'. Mở lại app khi có mạng.')});
+auto();
+</script></html>
